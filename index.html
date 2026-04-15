@@ -26,7 +26,7 @@
                 <div className="modal-container">
                     <div className="modal">
                         <h2>{title}</h2>
-                        <p>{content}</p>
+                        <div>{content}</div>
                         <button onClick={onClose}>Annulla</button>
                         <button onClick={onConfirm}>Conferma</button>
                     </div>
@@ -35,19 +35,42 @@
             )
         }
 
-        /* Mostro animali random */
+
         const ListaAnimali = () => {
             const animalsChoices = ["Cane", "Gatto", "Pappagallo", "Cavallo", "Panda"];
 
             const [animals, setAnimals] = useState([]);
             const [show, setShow] = useState(false);
+            const [isLoading, setIsLoading] = useState(false);
+            const [errorMessage, setErrorMessage] = useState('');
             const [animalName, setAnimalName] = useState('');
 
-            const addAnimal = () => {
-                if (!animalName) return;
-                setAnimals(curr => [...curr, animalName]);
-                setAnimalName('');
-                setShow(false);
+            const addAnimal = async () => {
+                if (!animalName.trim()) return;
+                setIsLoading(true);
+                setErrorMessage('');
+                try {
+                    const response = await fetch(`http://localhost:3333/animals?search=${animalName}`);
+                    const [animalData] = await response.json();
+                    if (!animalData) {
+                        throw new Error("Nessun animale trovato");
+                    }
+                    const animal = {
+                        name: animalData.name || "Nome non trovato",
+                        description: animalData.description || "Descrizione non disponibile",
+                        image: animalData.image || null
+                    }
+                    setAnimals(curr => [...curr, animal]);
+
+                } catch (err) {
+                    console.error(err);
+                    const message = err.message === "Nessun animale trovato" ? "Nessun animale trovato" : "Errore durante la ricerca dell'animale";
+                    setErrorMessage(message);
+                } finally {
+                    setIsLoading(false);
+                    setAnimalName('');
+                    setShow(false);
+                }
             }
 
             return (
@@ -55,23 +78,40 @@
                     <button onClick={() => setShow(true)}>Aggiungi Animale</button>
                     <details>
                         <summary>Animali</summary>
-                        <ul>
+                        <div>
+                            {errorMessage && <p>{errorMessage}</p>}
                             {animals.map((animal, i) => (
-                                <li key={i}>{animal}</li>
+                                <div key={i}
+                                    className="card">
+                                    <div>
+                                        <h3>{animal.name}</h3>
+                                        <p>{animal.description}</p>
+                                    </div>
+                                    {animal.image &&
+                                        <figure>
+                                            <img src={animal.image}
+                                                alt={animal.name} />
+                                        </figure>
+                                    }
+                                </div>
                             ))}
-                        </ul>
+                        </div>
                     </details>
                     <Modal
                         show={show}
                         onClose={() => setShow(false)}
                         onConfirm={addAnimal}
                         title="Aggiungi Animale"
-                        content={
+                        content={<>
                             <input
                                 type="text"
+                                required
                                 value={animalName}
                                 onChange={e => setAnimalName(e.target.value)}
+                                placeholder="Nome Animale"
                             />
+                            {isLoading && <p>Caricamento...</p>}
+                        </>
                         }
                     />
                 </>)
